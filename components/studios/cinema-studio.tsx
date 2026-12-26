@@ -47,7 +47,7 @@ import {
   genreImage,
   type Choice,
 } from "@/lib/studios"
-import { uploadFile, type Upload } from "@/lib/upload"
+import { uploadFile, usePreviewRef, type Upload } from "@/lib/upload"
 import { cn } from "@/lib/utils"
 
 const chipClass =
@@ -225,6 +225,8 @@ function StartFrame({
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const previewRef = usePreviewRef(value)
+
   async function pick(file: File | undefined) {
     if (!file) return
     setUploading(true)
@@ -245,7 +247,7 @@ function StartFrame({
       <span className={cn(pillClass, "px-1.25")}>
         {/* A local preview of the member's own file; nothing to optimize. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={value.previewUrl} alt="" className="size-5.5 rounded-sm object-cover" />
+        <img ref={previewRef} alt="" className="size-5.5 rounded-sm object-cover" />
         Start frame
         <button
           type="button"
