@@ -6,7 +6,7 @@ import { PlusIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import { uploadFile, type Upload } from "@/lib/upload"
+import { uploadFile, usePreviewRef, type Upload } from "@/lib/upload"
 import { cn } from "@/lib/utils"
 
 const IMAGE_TYPES = "image/jpeg,image/png,image/webp"
@@ -44,6 +44,8 @@ export function UploadSlot({
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const previewRef = usePreviewRef(value)
+
   async function pick(file: File | undefined) {
     if (!file) return
     setUploading(true)
@@ -69,7 +71,7 @@ export function UploadSlot({
       >
         {kind === "video" ? (
           <video
-            src={value.previewUrl}
+            ref={previewRef}
             muted
             playsInline
             className="absolute inset-0 size-full object-cover"
@@ -78,7 +80,7 @@ export function UploadSlot({
           // A local preview of the member's own file; nothing to optimize.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={value.previewUrl}
+            ref={previewRef}
             alt=""
             className="absolute inset-0 size-full object-cover"
           />

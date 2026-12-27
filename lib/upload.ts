@@ -1,22 +1,36 @@
 "use client"
 
+import { useCallback } from "react"
+
 /** A file the member attached: where it was stored, and a local preview. */
 export type Upload = {
   key: string
-  previewUrl: string
+  file: File
   name: string
   /** Length in seconds, for clips. */
   duration?: number
 }
 
-function readDuration(url: string) {
+/** Each mounted preview owns its URL, even when two slots share a file. */
+export function usePreviewRef(upload: Upload | null) {
+  const file = upload?.file
+  return useCallback((element: HTMLImageElement | HTMLVideoElement | null) => {
+    if (!element || !file) return
+    const url = URL.createObjectURL(file)
+    element.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+}
+
+function readDuration(file: File) {
+  const url = URL.createObjectURL(file)
   return new Promise<number>((resolve, reject) => {
     const video = document.createElement("video")
     video.preload = "metadata"
     video.onloadedmetadata = () => resolve(video.duration)
     video.onerror = () => reject(new Error("That clip could not be read."))
     video.src = url
-  })
+  }).finally(() => URL.revokeObjectURL(url))
 }
 
 /**
@@ -27,28 +41,21 @@ export async function uploadFile(
   file: File,
   check?: (duration: number | undefined) => string | null
 ): Promise<Upload> {
-  const previewUrl = URL.createObjectURL(file)
+  const duration = file.type.startsWith("video/")
+    ? await readDuration(file)
+    : undefined
+  const problem = check?.(duration)
+  if (problem) throw new Error(problem)
 
-  try {
-    const duration = file.type.startsWith("video/")
-      ? await readDuration(previewUrl)
-      : undefined
-    const problem = check?.(duration)
-    if (problem) throw new Error(problem)
+  const body = new FormData()
+  body.append("file", file)
+  const response = await fetch("/api/uploads", { method: "POST", body })
+  const result: { key?: string; error?: string } = await response
+    .json()
+    .catch(() => ({}))
 
-    const body = new FormData()
-    body.append("file", file)
-    const response = await fetch("/api/uploads", { method: "POST", body })
-    const result: { key?: string; error?: string } = await response
-      .json()
-      .catch(() => ({}))
-
-    if (!response.ok || !result.key) {
-      throw new Error(result.error ?? "The upload failed. Try again.")
-    }
-    return { key: result.key, previewUrl, name: file.name, duration }
-  } catch (error) {
-    URL.revokeObjectURL(previewUrl)
-    throw error
+  if (!response.ok || !result.key) {
+    throw new Error(result.error ?? "The upload failed. Try again.")
   }
+  return { key: result.key, file, name: file.name, duration }
 }
